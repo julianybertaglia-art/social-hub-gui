@@ -515,6 +515,43 @@ export async function processFlowSelections(payload, db = null) {
     const flow = flows.find((item) => item.id === event.flowId);
     if (!flow) continue;
 
+    // SKILL delivery is explicitly gated; the generic flow must never bypass it.
+    if (flow.id === 'flow-skill-seller-20261201' || normalizeText(flow.keyword) === 'SKILL') {
+      if (event.buttonId !== 'skill-confirm-follow') continue;
+      const context = findButtonContext(flow.start, event.buttonId);
+      if (!context) continue;
+      let follows = null;
+      try {
+        const token = process.env.META_INSTAGRAM_ACCESS_TOKEN;
+        if (!token) throw new Error('missing token');
+        const url = 'https://graph.instagram.com/' + API_VERSION + '/' + encodeURIComponent(event.senderId) + '?fields=is_user_follow_business';
+        const response = await fetch(url, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(10000) });
+        const profile = await response.json().catch(() => ({}));
+        if (response.ok && !profile.error && typeof profile.is_user_follow_business === 'boolean') follows = profile.is_user_follow_business;
+      } catch { /* unknown is never a verified follower */ }
+      const deliveryText = 'Boa! 👊 Aqui está a Mercado Livre Seller Skill que prometi. No link você encontra o ZIP e o passo a passo para instalar no Claude.';
+      const retryText = follows === false
+        ? 'Ainda não consegui confirmar que você segue meu perfil. Siga @gui_nonato e, depois, toque em Já estou seguindo! novamente. Pode levar alguns instantes para atualizar.'
+        : 'Não consegui consultar seu status de seguidor agora. Tente novamente daqui a pouco. Se continuar, me avise por aqui.';
+      try {
+        if (follows === true) {
+          await metaPost(event.accountId + '/messages', {
+            recipient: { id: event.senderId },
+            message: { attachment: { type: 'template', payload: { template_type: 'button', text: deliveryText,
+              buttons: [{ type: 'web_url', title: 'Acessar a skill', url: 'https://tideplace-social-hub-gui.vercel.app/skill' }] } } },
+          });
+        } else {
+          await sendNodeToRecipient(db, event.accountId, event.senderId, flow, { ...flow.start, text: retryText }, { includeAudio: false });
+        }
+        await db.from('instagram_flow_responses').insert({
+          flow_id: flow.id, flow_name: flow.name, sender_id: event.senderId,
+          button_id: context.button.id, button_label: context.button.label, parent_node_id: context.parentNode.id,
+        });
+        handled += 1;
+      } catch { console.error('TIDEPLACE:SKILL: delivery failed'); }
+      continue;
+    }
+
     if (event.buttonId === '__audio__' && flow.start.audioPath) {
       await sendAudio(db, event.accountId, event.senderId, flow.start.audioPath, flow.start.audioBucket);
 

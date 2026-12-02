@@ -29,9 +29,12 @@ test('SKILL only releases the URL after a positive follower result', async () =>
       const sent = JSON.parse(calls[1].options.body);
       assert.equal(sent.recipient.id, '200');
       const serialized = JSON.stringify(sent);
-      if (variant.body.is_user_follow_business === true) assert.match(serialized, /tideplace-social-hub-gui\.vercel\.app\/skill/);
+      if (variant.body.is_user_follow_business === true) {
+        assert.match(serialized, /gui-nonato-seller-hunter\.vercel\.app/);
+        assert.match(serialized, /Seller Hunter 2\.1/);
+      }
       else {
-        assert.doesNotMatch(serialized, /vercel\.app\/skill/);
+        assert.doesNotMatch(serialized, /gui-nonato-seller-hunter\.vercel\.app|vercel\.app\/skill/);
         assert.match(serialized, /skill-confirm-follow/);
       }
     }

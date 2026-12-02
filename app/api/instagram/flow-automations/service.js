@@ -529,7 +529,7 @@ export async function processFlowSelections(payload, db = null) {
         const profile = await response.json().catch(() => ({}));
         if (response.ok && !profile.error && typeof profile.is_user_follow_business === 'boolean') follows = profile.is_user_follow_business;
       } catch { /* unknown is never a verified follower */ }
-      const deliveryText = 'Boa! 👊 Aqui está a Mercado Livre Seller Skill que prometi. No link você encontra o ZIP e o passo a passo para instalar no Claude.';
+      const deliveryText = 'Boa! 👊 Aqui está o Seller Hunter 2.1, a primeira ferramenta da série IA para Sellers. No link você encontra o ZIP gratuito e o passo a passo para instalar no Claude. Aproveite!';
       const retryText = follows === false
         ? 'Ainda não consegui confirmar que você segue meu perfil. Siga @gui_nonato e, depois, toque em Já estou seguindo! novamente. Pode levar alguns instantes para atualizar.'
         : 'Não consegui consultar seu status de seguidor agora. Tente novamente daqui a pouco. Se continuar, me avise por aqui.';
@@ -538,7 +538,7 @@ export async function processFlowSelections(payload, db = null) {
           await metaPost(event.accountId + '/messages', {
             recipient: { id: event.senderId },
             message: { attachment: { type: 'template', payload: { template_type: 'button', text: deliveryText,
-              buttons: [{ type: 'web_url', title: 'Acessar a skill', url: 'https://tideplace-social-hub-gui.vercel.app/skill' }] } } },
+              buttons: [{ type: 'web_url', title: 'Baixar Seller Hunter', url: 'https://gui-nonato-seller-hunter.vercel.app/' }] } } },
           });
         } else {
           await sendNodeToRecipient(db, event.accountId, event.senderId, flow, { ...flow.start, text: retryText }, { includeAudio: false });

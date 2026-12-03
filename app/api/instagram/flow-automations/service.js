@@ -515,9 +515,12 @@ export async function processFlowSelections(payload, db = null) {
     const flow = flows.find((item) => item.id === event.flowId);
     if (!flow) continue;
 
-    // SKILL delivery is explicitly gated; the generic flow must never bypass it.
-    if (flow.id === 'flow-skill-seller-20261201' || normalizeText(flow.keyword) === 'SKILL') {
-      if (event.buttonId !== 'skill-confirm-follow') continue;
+    // Free resource delivery is gated by a verified Instagram follower status.
+    const isSkillGate = flow.id === 'flow-skill-seller-20261201' || normalizeText(flow.keyword) === 'SKILL';
+    const isListGate = flow.id === 'flow-lista-seller-finder-20261203' || normalizeText(flow.keyword) === 'LISTA';
+    if (isSkillGate || isListGate) {
+      const confirmButtonId = isListGate ? 'lista-confirm-follow' : 'skill-confirm-follow';
+      if (event.buttonId !== confirmButtonId) continue;
       const context = findButtonContext(flow.start, event.buttonId);
       if (!context) continue;
       let follows = null;
@@ -529,7 +532,9 @@ export async function processFlowSelections(payload, db = null) {
         const profile = await response.json().catch(() => ({}));
         if (response.ok && !profile.error && typeof profile.is_user_follow_business === 'boolean') follows = profile.is_user_follow_business;
       } catch { /* unknown is never a verified follower */ }
-      const deliveryText = 'Boa! 👊 Aqui está o Seller Hunter 2.1, a primeira ferramenta da série IA para Sellers. No link você encontra o ZIP gratuito e o passo a passo para instalar no Claude. Aproveite!';
+      const deliveryText = isListGate
+        ? 'Boa! 👊 Aqui está o acesso gratuito ao Seller Finder. São 50 fornecedores nacionais em 10 nichos, com informações sobre produtos, pedidos mínimos e canais comerciais. Aproveite!'
+        : 'Boa! 👊 Aqui está o Seller Hunter 2.1, a primeira ferramenta da série IA para Sellers. No link você encontra o ZIP gratuito e o passo a passo para instalar no Claude. Aproveite!';
       const retryText = follows === false
         ? 'Ainda não consegui confirmar que você segue meu perfil. Siga @gui_nonato e, depois, toque em Já estou seguindo! novamente. Pode levar alguns instantes para atualizar.'
         : 'Não consegui consultar seu status de seguidor agora. Tente novamente daqui a pouco. Se continuar, me avise por aqui.';
@@ -538,7 +543,9 @@ export async function processFlowSelections(payload, db = null) {
           await metaPost(event.accountId + '/messages', {
             recipient: { id: event.senderId },
             message: { attachment: { type: 'template', payload: { template_type: 'button', text: deliveryText,
-              buttons: [{ type: 'web_url', title: 'Baixar Seller Hunter', url: 'https://gui-nonato-seller-hunter.vercel.app/' }] } } },
+              buttons: [isListGate
+                 ? { type: 'web_url', title: 'Acessar Seller Finder', url: 'https://seller-finder-eight.vercel.app/?utm_source=instagram&utm_medium=direct&utm_campaign=lista' }
+                 : { type: 'web_url', title: 'Baixar Seller Hunter', url: 'https://gui-nonato-seller-hunter.vercel.app/' }] } } },
           });
         } else {
           await sendNodeToRecipient(db, event.accountId, event.senderId, flow, { ...flow.start, text: retryText }, { includeAudio: false });
@@ -548,7 +555,7 @@ export async function processFlowSelections(payload, db = null) {
           button_id: context.button.id, button_label: context.button.label, parent_node_id: context.parentNode.id,
         });
         handled += 1;
-      } catch { console.error('TIDEPLACE:SKILL: delivery failed'); }
+      } catch { console.error(isListGate ? 'TIDEPLACE:LISTA: delivery failed' : 'TIDEPLACE:SKILL: delivery failed'); }
       continue;
     }
 

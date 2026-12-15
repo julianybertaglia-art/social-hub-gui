@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   extractChoice, normalizeText, VIVI_WELCOME, VIVI_MAIN, VIVI_IDLE_MS, isWelcomeDue,
   VIVI_PRODUCTS, VIVI_MARKETPLACES, VIVI_WHOLESALE,
-  VIVI_BLUETTI, VIVI_BLUETTI_NO_CATALOG, VIVI_VITAL_RETAIL, isVitalChoice,
+  VIVI_BLUETTI, VIVI_VTX_RETAIL, VIVI_VITAL_RETAIL, isVitalChoice,
 } from '../app/api/vital-connections/vivi-flow.mjs';
 import {buildViviSalesMessage,getViviSalesLink,matchViviSalesIntent,VIVI_SALES_CATEGORIES,VIVI_SALES_OPTIONS,VIVI_SALES_HUMAN_ID} from '../app/lib/vivi-sales.mjs';
 
@@ -63,11 +63,13 @@ test('MENU works case-insensitively, with accent normalization', () => {
   assert.equal(isVitalChoice(VIVI_SALES_HUMAN_ID),false);
   assert.equal(isVitalChoice('vivi_bad_value'),false);
 });
-test('BLUETTI flow includes human handoff and catalog when file exists', () => {
-  assert.match(VIVI_BLUETTI,/catálogo BLUETTI/);
-  assert.match(VIVI_BLUETTI,/nome/);
-  assert.match(VIVI_BLUETTI_NO_CATALOG,/equipe/);
-  assert.doesNotMatch(VIVI_BLUETTI_NO_CATALOG,/Enquanto isso, você pode conhecer/);
+test('VTX and BLUETTI use the same retail response with their official category links', () => {
+  for (const [reply, brand, url] of [
+    [VIVI_BLUETTI, 'BLUETTI', 'https://vitaldecor.com.br/bluetti-fceku/'],
+    [VIVI_VTX_RETAIL, 'VTX Fitness', 'https://vitaldecor.com.br/vtx-bike-de-spinning-1s998/'],
+  ]) {
+    assert.equal(reply, VIVI_VITAL_RETAIL.replace('nossos produtos', 'os produtos da ' + brand).replace('https://vitaldecor.com.br', url));
+  }
 });
 test('Vivi code only touches Vital workspace, supports handoff and silent existing chats', () => {
   const flow = readFileSync(new URL('../app/api/vital-connections/vivi-flow.mjs',import.meta.url),'utf8');
@@ -85,8 +87,8 @@ test('Vivi code only touches Vital workspace, supports handoff and silent existi
   // Atacado envia URL do catálogo por texto, nunca como documento PDF.
   assert.match(flow,/if \(config\.wholesale_catalog_url\) await sendText\(/);
   assert.doesNotMatch(flow,/sendDocument\(db, connection, to, config\.wholesale_catalog_url/);
-  // O PDF da BLUETTI segue em seu próprio fluxo.
-  assert.match(flow,/sendDocument\(db, connection, to, config\.bluetti_catalog_url/);
+  // As marcas de varejo enviam o link oficial, sem PDF automático.
+  assert.doesNotMatch(flow,/sendDocument\(db, connection, to, config\.bluetti_catalog_url/);
   assert.match(hook,/handleViviMessage\(db, connection/);
   assert.match(manual,/manual_override: true/);
   assert.match(upload,/createSignedUploadUrl/);

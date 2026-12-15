@@ -155,3 +155,23 @@ test('Open guided-sales sessions resolve to human support without repeated menus
   assert.equal(session.data.stage, 'await_human');
   assert.equal(session.data.human_handoff, true);
 });
+
+test('VTX and BLUETTI return one official category link and hand off to their own sector', async () => {
+  for (const [choice, url, selection, sector] of [
+    ['vivi_product_vtx', 'https://vitaldecor.com.br/vtx-bike-de-spinning-1s998/', 'Produtos VTX Fitness', 'vtx'],
+    ['vivi_product_bluetti', 'https://vitaldecor.com.br/bluetti-fceku/', 'Geradores BLUETTI', 'bluetti'],
+  ]) {
+    const { db, sent, error } = await simulateChoice(choice, false, 'products');
+    assert.equal(error, null);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].payload.type, 'text');
+    assert.ok(sent[0].payload.text.body.includes(url));
+    assert.match(sent[0].payload.text.body, /nome.*pergunta/);
+    const session = db.writes.find(write => write.table === 'vital_whatsapp_flow_sessions' && write.action === 'upsert');
+    assert.equal(session.data.stage, 'await_human');
+    assert.equal(session.data.selection, selection);
+    assert.equal(session.data.human_handoff, true);
+    const assignment = db.writes.find(write => write.table === 'vital_whatsapp_assignments' && write.action === 'upsert');
+    assert.equal(assignment.data.sector, sector);
+  }
+});

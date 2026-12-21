@@ -104,11 +104,24 @@ export async function runWorker({db,api,adapters={},env=process.env,now=new Date
   const counts={mode:live?'live':'dry_run',eligible:0,sent:0,blocked:0,skipped:0,uncertain:0,simulated:0};
   if(!sendWindow(now))return {...counts,outside_window:true};
   const rules=await checked(db.from('vital_rm_automations').select('*').order('priority'));
+  if(live)await checked(db.rpc('vital_rm_apply_receipts'));
   const active=(rules||[]).filter(r=>r.enabled&&r.approved_at||!live&&previewDisabled);
   if(!active.length)return {...counts,reason:'all_disabled'};
-  // Query only recent candidates; do not send old imported abandonment events.
-  const entities=await checked(db.from('vital_rm_entities').select('*,contact:vital_rm_contacts(*)').not('contact_id','is',null).order('created_at',{ascending:false}).limit(1000));
-  for(const rule of active)for(const entity of entities||[]) {
+  for(const rule of active) {
+   if(Date.now()>deadline)return {...counts,incomplete:true};
+   const entityType=rule.trigger==='cart_abandoned'?'cart':rule.trigger==='checkout_abandoned'?'checkout':'order';
+   let query=db.from('vital_rm_entities').select('*,contact:vital_rm_contacts(*)').not('contact_id','is',null).eq('entity_type',entityType);
+   // Filter by the actual trigger's anchor before paging to keep older lifecycle cohorts reachable.
+   const anchor=rule.trigger==='checkout_abandoned'?'first_seen_at':
+     rule.trigger==='payment_pending'?'snapshot->>payment_expires_at':
+     rule.trigger==='card_declined'?'source_updated_at':
+     rule.trigger==='cart_abandoned'?'snapshot->>abandoned_at':'snapshot->>paid_at';
+   const low=rule.trigger==='payment_pending'?now.getTime():now.getTime()-(rule.wait_minutes+rule.max_age_minutes)*MIN;
+   const high=rule.trigger==='payment_pending'?now.getTime()+rule.wait_minutes*MIN:now.getTime()-rule.wait_minutes*MIN;
+   query=query.gte(anchor,new Date(low).toISOString()).lte(anchor,new Date(high).toISOString()).order(anchor,{ascending:false}).order('entity_id');
+   const entities=await checked(query.limit(1000));
+   if((entities||[]).length===1000)counts.incomplete=true;
+   for(const entity of entities||[]) {
     if(Date.now()>deadline)return {...counts,incomplete:true};
     if(!eligible(rule,entity,now))continue;
     // A live recovery launch must not retrospectively blast imported abandoned checkouts/orders.
@@ -141,5 +154,6 @@ export async function runWorker({db,api,adapters={},env=process.env,now=new Date
       await finalize(db,id,'uncertain',{reason:'dispatch_unconfirmed'});counts.uncertain++;
     }
   }
+   }
   return counts;
 }

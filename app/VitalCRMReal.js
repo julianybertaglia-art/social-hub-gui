@@ -6,6 +6,7 @@ import css from './vital-crm-real.module.css';
 import ThemeCustomizer from './ThemeCustomizer';
 import VitalLeadDrawer from './VitalLeadDrawer';
 import VitalRecoveryCenter from './VitalRecoveryCenter';
+import VitalRemarketingCenter from './VitalRemarketingCenter';
 import {getViviSalesCategory,getViviSalesLink,VIVI_SALES_CATEGORIES} from './lib/vivi-sales.mjs';
 
 const OWNER={
@@ -275,8 +276,8 @@ export default function VitalCRMReal({embedded=false,onLogout}){
   <header className={css.header}>
    <div>
     <span className={css.eyebrow}>TIDEPLACE / VITAL DECOR / CRM</span>
-    <h1>{page==='dashboard'?'Visão geral da operação':page==='recovery'?'Recuperação de vendas':'Central de atendimento'}</h1>
-    <p>{page==='recovery'?'Pedidos e checkouts acompanhados diretamente na Nuvemshop.':manager?'Distribuição, acompanhamento e transferências das conversas reais.':'Atendimentos das filas sob sua responsabilidade.'}</p>
+    <h1>{page==='dashboard'?'Visão geral da operação':page==='recovery'?'Recuperação de vendas':page==='remarketing'?'Remarketing':'Central de atendimento'}</h1>
+    <p>{page==='recovery'?'Pedidos e checkouts acompanhados diretamente na Nuvemshop.':page==='remarketing'?'Automatize o relacionamento com os clientes da loja.':manager?'Distribuição, acompanhamento e transferências das conversas reais.':'Atendimentos das filas sob sua responsabilidade.'}</p>
    </div>
    <div className={css.topActions}>
     <span className={css.liveIndicator}><i/> DADOS REAIS</span>
@@ -288,6 +289,7 @@ export default function VitalCRMReal({embedded=false,onLogout}){
    <button className={page==='dashboard'?css.active:''} onClick={()=>setPage('dashboard')}><Icon name="chart" size={17}/> Dashboard</button>
    <button className={page==='inbox'?css.active:''} onClick={()=>setPage('inbox')}><Icon name="inbox" size={17}/> Atendimentos</button>
    {role==='owner'&&<button className={page==='recovery'?css.active:''} onClick={()=>setPage('recovery')}><Icon name="refresh" size={17}/> Recuperação de vendas</button>}
+   {role==='owner'&&<button className={page==='remarketing'?css.active:''} onClick={()=>setPage('remarketing')}><Icon name="refresh" size={17}/> Remarketing</button>}
   </nav>
   {error&&<div className={css.alert} role="alert">{error}</div>}
   {notice&&<div className={css.notice} role="status">{notice}</div>}
@@ -296,6 +298,7 @@ export default function VitalCRMReal({embedded=false,onLogout}){
   {data?.sampled&&<p className={css.smallNotice}>Os indicadores consideram as conversas sincronizadas dentro do limite atual de consulta.</p>}
   {loading&&!data?<div className={css.loading}>Consultando conversas e permissões da Vital…</div>:null}
   {page==='recovery' && role==='owner' && <VitalRecoveryCenter />}
+  {page==='remarketing' && role==='owner' && <VitalRemarketingCenter />}
   {data && page==='dashboard' && <div className={css.dashboardLayout}>
    <div className={css.dashboardPrimary}>
     <div className={css.cards}>
@@ -512,6 +515,7 @@ export default function VitalCRMReal({embedded=false,onLogout}){
    <button className={page==='dashboard'?css.sidebarActive:css.sidebarButton} onClick={()=>setPage('dashboard')}><Icon name="chart" size={17}/> Dashboard</button>
    <button className={page==='inbox'?css.sidebarActive:css.sidebarButton} onClick={()=>setPage('inbox')}><Icon name="inbox" size={17}/> Atendimentos</button>
    {role==='owner'&&<button className={page==='recovery'?css.sidebarActive:css.sidebarButton} onClick={()=>setPage('recovery')}><Icon name="refresh" size={17}/> Recuperação de vendas</button>}
+   {role==='owner'&&<button className={page==='remarketing'?css.sidebarActive:css.sidebarButton} onClick={()=>setPage('remarketing')}><Icon name="refresh" size={17}/> Remarketing</button>}
    <div className={css.sidebarBottom}><span>Acesso individual · Vital Decor</span>
     {onLogout&&<button onClick={onLogout} type="button"><Icon name="logout" size={16}/> Sair</button>}
    </div>

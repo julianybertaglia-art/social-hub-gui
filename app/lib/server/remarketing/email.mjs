@@ -68,7 +68,8 @@ export function emailAdapter({copies,api,fetcher=fetch}={}) {
   return async ({db,id,rule,entity,contact,destination,hash,env})=>{
     if(!liveEnabled(env)||!resendReady(env)||!rule.approved_at||!copies?.[rule.template_id])return {reason:'email_not_ready'};
     const unsub=unsubscribeUrl(hash,env);
-    const link=utmLink(entity.snapshot.recovery_url||'https://www.vitaldecor.com.br',rule.id);
+    const copy=copies[rule.template_id];
+    const link=utmLink(copy.linkTarget==='store'?'https://www.vitaldecor.com.br':entity.snapshot.recovery_url||'https://www.vitaldecor.com.br',rule.id);
     const coupon=rule.coupon?await issueCoupon({db,id,env,fetcher}):null;
     if(!sendWindow()||!await allowedContact(db,rule,contact,hash)||!await latestEligible({api,rule,entity,contact}))return {reason:'final_recheck'};
     const message=renderEmail({copy:copies[rule.template_id],name:contact.name,link,unsubscribe:unsub,coupon});

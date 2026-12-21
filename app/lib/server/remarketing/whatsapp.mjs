@@ -76,7 +76,7 @@ export function whatsappAdapter({api,fetcher=fetch}={}) {
     // For consistency, only approved Meta templates may launch automated campaigns, even when text is allowed.
     const verified=await refreshTemplate(db,connection,template,{env,fetcher});
     if(verified.status!=='approved')return {reason:'template_not_approved'};
-    const link=utmLink(entity.snapshot.recovery_url||'https://www.vitaldecor.com.br',rule.id,'whatsapp');
+    const link=utmLink(['post_purchase','repurchase','reactivation'].includes(rule.trigger)?'https://www.vitaldecor.com.br':entity.snapshot.recovery_url||'https://www.vitaldecor.com.br',rule.id,'whatsapp');
     const name=String(contact.name||'cliente').trim().split(/\s+/)[0];
     const params=template.example_values.length===3?[name,entity.snapshot.order_number||entity.entity_id,link]:[name,link];
     if(!sendWindow()||!await allowedContact(db,rule,contact,hash)||!await latestEligible({api,rule,entity,contact}))return {reason:'final_recheck'};

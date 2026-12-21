@@ -38,7 +38,7 @@ export const VIVI_VITAL_RETAIL = 'Que bom ter você por aqui! 💜\n\nVocê pode
 export const VIVI_BLUETTI = VIVI_VITAL_RETAIL.replace('nossos produtos', 'os produtos da BLUETTI').replace('https://vitaldecor.com.br', 'https://vitaldecor.com.br/bluetti-fceku/');
 export const VIVI_VTX_RETAIL = VIVI_VITAL_RETAIL.replace('nossos produtos', 'os produtos da VTX Fitness').replace('https://vitaldecor.com.br', 'https://vitaldecor.com.br/vtx-bike-de-spinning-1s998/');
 
-export const VIVI_ORDER_QUESTION = 'Você comprou pelo site da Vital Decor? 💜\n\nPor favor, envie seu *nome completo* e seu *telefone para contato*.\n\nLogo alguém da nossa equipe dará continuidade ao seu atendimento por aqui. 😊';
+export const VIVI_ORDER_QUESTION = 'Você comprou pelo site da Vital Decor? 💛\n\nPor favor, envie seu *nome completo* e o *número do pedido* para que possamos localizar sua compra.\n\nLogo, alguém da nossa equipe dará continuidade ao seu atendimento por aqui. 😊';
 
 export function normalizeText(value) {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();

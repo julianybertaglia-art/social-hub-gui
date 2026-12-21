@@ -51,8 +51,13 @@ export function paymentInfo(order) {
   const pending=['pix','boleto','bank_slip'].includes(method) || methods.some(x=>['pix','boleto','bank_slip'].includes(x));
   const failedCard=transactions.some(t=>t?.payment_method?.type==='credit_card' && t.status==='failed');
   // A failed card transaction is not proof of an antifraud decision. No generic voided => declined mapping.
-  const failure=order?.payment_status==='voided' && card && failedCard ? 'card_failure_candidate' : null;
-  return {method:method||methods[0]||null, pending_method:pending, failure};
+  const rejected=transactions.some(t=>t?.payment_method?.type==='credit_card'&&t.status==='failed'&&
+    /^card_rejected(?:_[a-z_]+)?$/.test(String(t.failure_code||''))&&
+    !['card_rejected_duplicated_payment','card_rejected_max_attemps','card_rejected_fraud_high_risk','card_rejected_deny_list'].includes(t.failure_code));
+  const failure=order?.payment_status==='voided'&&card&&failedCard?(rejected?'card_declined_confirmed':'card_failure_candidate'):null;
+  const expiries=transactions.filter(t=>t?.status==='pending'&&['pix','boleto','bank_slip'].includes(t?.payment_method?.type))
+    .map(t=>iso(t?.info?.external_resource_expires_at)).filter(Boolean).sort();
+  return {method:method||methods[0]||null, pending_method:pending, failure, expires_at:expiries[0]||null};
 }
 export function normalizeEntity(type,entity) {
   if (!['order','checkout'].includes(type) || !validId(entity?.id)) throw new Error('invalid_entity');
@@ -70,7 +75,7 @@ export function normalizeEntity(type,entity) {
     token_hash:entity.token?sha(entity.token):null,status:String(entity.status||'').slice(0,50),
     payment_status:String(entity.payment_status||'').slice(0,50),
     payment_method:payment.method||null,pending_method:payment.pending_method||false,
-    payment_failure:payment.failure||null,
+    payment_failure:payment.failure||null,payment_expires_at:payment.expires_at||null,
     paid_at:iso(entity.paid_at),completed_at:iso(entity.completed_at),
     order_number:validId(entity.number)?String(entity.number):null,
     total:Number.isFinite(amount)&&amount>=0?amount:null,currency:String(entity.currency||'BRL').slice(0,3),

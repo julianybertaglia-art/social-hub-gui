@@ -36,6 +36,7 @@ export function eligible(rule,entity,now=new Date()) {
   }else if(rule.trigger==='checkout_abandoned'){
     if(entity.entity_type!=='checkout'||s.completed_at||!s.recovery_url)return false;
     // Delay measured from first confirmed visibility, not a fabricated abandonment time.
+    if(now.getTime()-created>DAY*3)return false;
     anchor=first;
   }else if(rule.trigger==='payment_pending'){
     if(entity.entity_type!=='order'||s.status!=='open'||s.payment_status!=='pending'||!s.pending_method)return false;
@@ -110,6 +111,12 @@ export async function runWorker({db,api,adapters={},env=process.env,now=new Date
   for(const rule of active)for(const entity of entities||[]) {
     if(Date.now()>deadline)return {...counts,incomplete:true};
     if(!eligible(rule,entity,now))continue;
+    // A live recovery launch must not retrospectively blast imported abandoned checkouts/orders.
+    if(live&&['cart_abandoned','checkout_abandoned','payment_pending','card_declined'].includes(rule.trigger)){
+      const start=Date.parse(env.VITAL_RM_START_AT||'');
+      if(!Number.isFinite(start)||Date.parse(entity.snapshot.created_at)<start){counts.blocked++;continue;}
+    }
+    if(live&&['payment_pending','card_declined'].includes(rule.trigger)&&env.VITAL_RM_PAYMENT_DETAILS_VERIFIED!=='true'){counts.blocked++;continue;}
     counts.eligible++;
     const contact=entity.contact,destination=destinationFor(contact,rule.channel),hash=destination&&destinationHash(rule.channel,destination,env);
     if(!destination||!hash||!await allowedContact(db,rule,contact,hash)){counts.blocked++;continue;}

@@ -1,5 +1,6 @@
 import { WORKSPACE, webhookDestination } from './helpers.mjs';
 import { handleViviMessage } from './vivi-flow.mjs';
+import { isStop, recordWhatsAppStop, recordWhatsAppStatus } from '../../lib/server/remarketing/whatsapp.mjs';
 
 function sentAt(timestamp) {
   const numeric = Number(timestamp);
@@ -75,6 +76,9 @@ export async function dispatchWorkspaceWebhook(db, change, primary) {
   const destination = webhookDestination(change, data || [], primary);
   if (destination.target === WORKSPACE) {
     await saveWorkspaceMessages(db, change, destination.connection);
+    if (process.env.VITAL_RM_IDENTITY_SECRET && change.field === 'messages') {
+      for (const status of change.value.statuses || []) await recordWhatsAppStatus(db, status);
+    }
     if (change.field === 'messages' && (change.value.messages || []).length) {
       // The Meta webhook is already signature-verified by the primary handler.
       const { data: connection, error: authError } = await db.from('workspace_meta_connections')
@@ -85,6 +89,10 @@ export async function dispatchWorkspaceWebhook(db, change, primary) {
       if (connection?.access_token) {
         const origin = 'https://social-hub-gui.vercel.app';
         for (const message of change.value.messages || []) {
+          if (isStop(body(message))) {
+            if (process.env.VITAL_RM_IDENTITY_SECRET) await recordWhatsAppStop(db, message.from, message.id);
+            continue; // Never treat an opt-out as a Vivi sales prompt.
+          }
           try { await handleViviMessage(db, connection, message, origin); }
           catch (error) { console.error('Vivi WhatsApp flow:', error); }
         }

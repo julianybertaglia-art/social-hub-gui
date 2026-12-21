@@ -110,13 +110,14 @@ test('Vivi sends every marketplace order to the purchase platform without WhatsA
   }
 });
 
-test('site orders request name and phone and stay with the Tide Vital support team', async () => {
+test('site orders request name and order number and stay with the Tide Vital support team', async () => {
   const { db, sent, error } = await simulateChoice('vivi_order_site');
   assert.equal(error, null);
   assert.equal(sent.length, 1);
   assert.match(sent[0].payload.text.body, /nome completo/);
-  assert.match(sent[0].payload.text.body, /telefone para contato/);
-  assert.match(sent[0].payload.text.body, /Logo alguém da nossa equipe/);
+  assert.match(sent[0].payload.text.body, /número do pedido/);
+  assert.doesNotMatch(sent[0].payload.text.body, /telefone para contato/);
+  assert.match(sent[0].payload.text.body, /Logo, alguém da nossa equipe/);
   assert.doesNotMatch(sent[0].payload.text.body, /exclusivamente pela plataforma/);
   const session = db.writes.find(write => write.table === 'vital_whatsapp_flow_sessions' && write.action === 'upsert');
   assert.equal(session.data.stage, 'await_human');

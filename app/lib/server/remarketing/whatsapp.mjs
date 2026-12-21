@@ -101,9 +101,25 @@ export async function recordWhatsAppStop(db,rawPhone,messageId,env=process.env) 
   return true;
 }
 export async function recordWhatsAppStatus(db,status) {
-  const columns={delivered:'delivered_at',read:'opened_at'};
-  const column=columns[status?.status];if(!column||!status.id)return;
+  const types={delivered:'delivered',read:'opened'};
+  const kind=types[status?.status];if(!kind||!status.id)return;
   const stamp=Number(status.timestamp)*1000;
-  await data(db.from('vital_rm_jobs').update({[column]:Number.isFinite(stamp)?new Date(stamp).toISOString():new Date().toISOString()})
-    .eq('channel','whatsapp').eq('provider_id',String(status.id)).is(column,null));
+  await data(db.from('vital_rm_provider_events').upsert({channel:'whatsapp',provider_id:String(status.id),kind,
+    happened_at:Number.isFinite(stamp)&&Math.abs(stamp)<8.64e15?new Date(stamp).toISOString():new Date().toISOString()},
+    {onConflict:'channel,provider_id,kind',ignoreDuplicates:true}));
+  await data(db.rpc('vital_rm_apply_receipts'));
+}
+export async function sendWhatsAppTest({db,templateId,destination,env=process.env,fetcher=fetch}) {
+  if(env.VITAL_RM_TEST_SEND_ENABLED!=='true')throw new Error('test_send_disabled');
+  const normalized=brPhone(destination);
+  if(!normalized||normalized!==brPhone(env.VITAL_RM_TEST_PHONE))throw new Error('test_destination_not_allowed');
+  const connection=await vitalConnection(db);
+  const template=await data(db.from('vital_rm_wa_templates').select('*').eq('id',templateId).maybeSingle());
+  if(!connection||!template)throw new Error('template_missing');
+  const verified=await refreshTemplate(db,connection,template,{env,fetcher});
+  if(verified.status!=='approved')throw new Error('template_not_approved');
+  const payload=waMessagePayload({to:normalized,template:verified,params:template.example_values,windowOpen:false});
+  const result=await metaRequest(connection,connection.external_account_id+'/messages',{env,fetcher,method:'POST',payload});
+  if(!result.messages?.[0]?.id)throw new Error('test_not_confirmed');
+  return {id:result.messages[0].id};
 }

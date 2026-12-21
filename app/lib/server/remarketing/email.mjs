@@ -59,7 +59,7 @@ async function issueCoupon({db,id,env,fetcher=fetch}) {
     body:JSON.stringify(payload),signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw new Error('coupon_unconfirmed');
   const coupon=await response.json();
-  if(!coupon.id||coupon.code!==payload.code||Number(coupon.max_uses)!==1||Number(coupon.value)!==5)throw new Error('coupon_unconfirmed');
+  if(!coupon.id||coupon.code!==payload.code||Number(coupon.max_uses)!==1||Number(coupon.value)!==5||Date.parse(coupon.end_date)!==Date.parse(payload.end_date))throw new Error('coupon_unconfirmed');
   const result=await db.from('vital_rm_jobs').update({coupon_code:coupon.code,coupon_id:String(coupon.id),coupon_expires_at:payload.end_date}).eq('id',id).eq('state','sending');
   if(result.error)throw new Error('coupon_record_failed');
   return coupon.code;
@@ -88,21 +88,15 @@ export async function suppressEmail(db,hash,reason) {
   const result=await db.from('vital_rm_suppressions').upsert({channel:'email',address_hash:hash,reason},{onConflict:'channel,address_hash'});
   if(result.error)throw new Error('suppression_failed');
 }
-export async function applyResendEvent(db,event,env=process.env) {
+export async function applyResendEvent(db,event) {
   const id=event?.data?.email_id;
   if(typeof id!=='string'||id.length>200)return;
-  const type=event.type;
-  const mapping={'email.delivered':'delivered_at','email.opened':'opened_at','email.clicked':'clicked_at'};
+  const mapping={'email.delivered':'delivered','email.opened':'opened','email.clicked':'clicked',
+    'email.bounced':'bounce','email.complained':'complaint','email.suppressed':'suppressed'};
+  const kind=mapping[event.type];if(!kind)return;
   const stamp=Number.isFinite(Date.parse(event.created_at))?new Date(event.created_at).toISOString():new Date().toISOString();
-  if(mapping[type]){
-    const result=await db.from('vital_rm_jobs').update({[mapping[type]]:stamp}).eq('channel','email').eq('provider_id',id).is(mapping[type],null);
-    if(result.error)throw new Error('metrics_failed');
-  }else if(['email.bounced','email.complained','email.suppressed'].includes(type)){
-    // Destination from the tracked job; do not suppress unrelated addresses based on unknown IDs.
-    const found=await db.from('vital_rm_jobs').select('address_hash').eq('channel','email').eq('provider_id',id).maybeSingle();
-    if(found.error)throw new Error('job_lookup_failed');
-    if(found.data?.address_hash)await suppressEmail(db,found.data.address_hash,type);
-    // Callback may beat the provider receipt update. Retry rather than dropping.
-    else throw new Error('job_not_reconciled');
-  }
+  const result=await db.from('vital_rm_provider_events').upsert({channel:'email',provider_id:id,kind,happened_at:stamp},{onConflict:'channel,provider_id,kind',ignoreDuplicates:true});
+  if(result.error)throw new Error('receipt_failed');
+  const applied=await db.rpc('vital_rm_apply_receipts');
+  if(applied.error)throw new Error('receipt_reconciliation_failed');
 }
